@@ -15,11 +15,9 @@ jobs:
     strategy:
       matrix:
         python: ["3.9", "3.14"] # 3.9 is what Microsoft lists for Azure Cloud Shell
+    container: python:${{ matrix.python }}-slim # GitHub's own machines no longer offer 3.9
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -t .
       - run: python check.py --demo
 
