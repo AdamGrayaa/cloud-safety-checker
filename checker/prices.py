@@ -50,6 +50,8 @@ class Prices:
                            meterName="%s IPv4 %s Public IP" % (kind, method))
 
     def nat_gateway(self, gateway):
+        if (gateway.get("sku") or {}).get("name", "Standard") != "Standard":
+            return None  # newer kinds have their own price
         return self._month(gateway, region="Global", serviceName="NAT Gateway", meterName="Standard Gateway")
 
     def app_plan(self, plan):

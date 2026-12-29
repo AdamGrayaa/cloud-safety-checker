@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Callable, List, Optional
 
+from .azure import stops_when_empty
+
 TODAY, SOON, KNOW = "today", "soon", "know"
 URGENCY = [TODAY, SOON, KNOW]  # most urgent first
 SECURITY, MONEY = "security", "money"
@@ -162,14 +164,15 @@ def _(account, prices, now):
                           az("az storage account update", store["id"], rest="--https-only true"))
 
 
-@check("storage-old-tls", "Storage that accepts outdated encryption", SECURITY, SOON, "storage",
-       why="TLS 1.0 and 1.1 have known weaknesses. Every current browser and app can use 1.2 or newer.",
+@check("storage-old-tls", "Storage set up for outdated encryption", SECURITY, KNOW, "storage",
+       why="TLS 1.0 and 1.1 have known weaknesses. Microsoft announced the end of both for storage in February 2026, "
+           "but this account is still set to allow them.",
        fix="Set the minimum to TLS 1.2.", about="storage accounts")
 def _(account, prices, now):
     for store in account["storage"]:
         # Azure's documentation says that a missing value means TLS 1.0.
         if props(store).get("minimumTlsVersion", "TLS1_0") in ("TLS1_0", "TLS1_1"):
-            yield Finding(store["id"], "Connections with TLS 1.0 or 1.1 are still accepted.",
+            yield Finding(store["id"], "The lowest allowed version is TLS 1.%s." % props(store).get("minimumTlsVersion", "TLS1_0")[-1],
                           az("az storage account update", store["id"], rest="--min-tls-version TLS1_2"))
 
 
@@ -264,7 +267,8 @@ def _open_ports(account, ports, all_ports_too):
 
 
 @check("network-remote-control", "Remote control open to the whole internet", SECURITY, TODAY, "nsgs",
-       why="Bots try passwords on open SSH and Remote Desktop ports all day, on every address on the internet.",
+       why="Bots try passwords on open SSH and Remote Desktop ports all day, on every address on the internet. A second "
+           "firewall may still block them, but this one lets everybody through.",
        fix="Allow only your own address. Search the web for “what is my IP” and put it in place of YOUR_ADDRESS.",
        careful="Your address at home can change. If you can't connect one day, look it up again.",
        about="network firewalls")
@@ -273,7 +277,7 @@ def _(account, prices, now):
 
 
 @check("network-database", "Database ports open to the whole internet", SECURITY, TODAY, "nsgs",
-       why="A database should only talk to the app that uses it. Open ones are found by scanners within hours.",
+       why="A database should only talk to the app that uses it. Bots search the whole internet for open ones.",
        fix="Allow only the address of the app that uses it. Put that address in place of YOUR_ADDRESS.",
        careful="Everything else that connects through this rule loses access.",
        about="network firewalls")
@@ -356,6 +360,8 @@ def _(account, prices, now):
 
 SECRET_NAME = re.compile(r"(^|_)(PASSWORD|PASSWD|PWD|SECRET|TOKEN|APIKEY|API_KEY|ACCESS_KEY|ACCOUNT_KEY|PRIVATE_KEY|"
                          r"CONNECTION_STRING|CONNECTIONSTRING)($|_)", re.I)
+# Values that carry a password whatever the setting is called, such as postgres://user:password@server.
+SECRET_VALUE = re.compile(r"://[^/\s:@]*:[^/\s@]+@|\b(AccountKey|SharedAccessKey|Password|Pwd)\s*=\s*[^;\s]", re.I)
 NOT_A_SECRET = re.compile(r"_(URL|URI|NAME|FILE|PATH|TTL|EXPIRY|LENGTH|LIFETIME|ENDPOINT|ISSUER)$", re.I)
 
 
@@ -370,8 +376,10 @@ def _(account, prices, now):
         for container in (template.get("containers") or []) + (template.get("initContainers") or []):
             for setting in container.get("env") or []:
                 name = setting.get("name") or ""
-                # Only the setting's name is used. Its value never reaches the report.
-                if setting.get("value") and SECRET_NAME.search(name) and not NOT_A_SECRET.search(name):
+                value = setting.get("value") or ""
+                named_like_one = SECRET_NAME.search(name) and not NOT_A_SECRET.search(name)
+                # Only the setting's name is reported. Its value never leaves this function.
+                if value and (named_like_one or SECRET_VALUE.search(value)):
                     secret = re.sub("[^a-z0-9]+", "-", name.lower()).strip("-")
                     yield Finding(app["id"], "The setting “%s” looks like a secret and is stored as plain text." % name,
                                   part="%s/%s" % (container.get("name"), name), command="\n".join([
@@ -473,6 +481,8 @@ def _(account, prices, now):
        careful="Do it in that order, or the app loses access in between.", about="access rights")
 def _(account, prices, now):
     for role in account["roles"]:
+        if props(role).get("condition") and _role(role) not in ("Owner", "Contributor"):
+            continue  # a condition limits which roles it may hand out, which is the careful way to do it
         if _role(role) and props(role).get("principalType") == "ServicePrincipal":
             yield Finding(account["subscription"]["id"], part=props(role).get("principalId", ""), command=LIST_ROLES,
                           problem="The app with ID %s is %s of the whole subscription." % (
@@ -534,13 +544,14 @@ def _(account, prices, now):
        fix="Delete the gateway.", careful=DELETE, about="NAT gateways")
 def _(account, prices, now):
     for gateway in account["nat_gateways"]:
-        if not props(gateway).get("subnets"):
+        if not props(gateway).get("subnets") and not props(gateway).get("sourceVirtualNetwork"):
             yield Finding(gateway["id"], "No network is connected to it.",
                           az("az network nat gateway delete", gateway["id"]), monthly=prices.nat_gateway(gateway))
 
 
 @check("money-always-on", "Container apps that never sleep", MONEY, KNOW, "container_apps",
-       why="With a minimum of one copy, the app is charged all night even if nobody visits. With zero, it sleeps when idle.",
+       why="With a minimum of one copy, the app keeps using up your free allowance, and then your money, even when nobody "
+           "visits. Azure charges less while it is idle, but not nothing. With zero, it sleeps for free.",
        fix="Let it go down to zero copies.", careful="The first visitor after a quiet spell waits while the app wakes up.",
        about="container apps")
 def _(account, prices, now):
@@ -569,11 +580,6 @@ def _(account, prices, now):
        fix="In the Azure portal, open Cost Management, then Budgets, and add one with an email alert at 80%.",
        about="subscriptions")
 def _(account, prices, now):
-    # With the spending limit on, as on Azure for Students, Azure stops everything when the credit is gone.
-    if spending_limit(account) or account["budgets"] or "budgets" in account["problems"]:
+    if stops_when_empty(account["subscription"]) or account["budgets"] or "budgets" in account["problems"]:
         return
     yield Finding(account["subscription"]["id"], "There is no budget and no spending limit.")
-
-
-def spending_limit(account):
-    return (account["subscription"].get("subscriptionPolicies") or {}).get("spendingLimit") == "On"

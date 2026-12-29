@@ -63,7 +63,11 @@ Read one check first, for example `storage-http` in `checks.py`. All the others 
 
 **Why not use Microsoft Defender for Cloud?** A company should. I built this to understand what such tools look at, and it adds wasted money and explanations for beginners.
 
-**What would you add next?** A weekly run that sends a message when a new problem appears, and more services. The checks are separate from the rest, so adding one touches one file.
+**Where can it be wrong?** It judges each firewall on its own. A port can be open in one and closed in the next, so a stranger might still not get in. I report it anyway, because one change to the other firewall would expose it.
+
+**Why doesn't it read the settings of App Service websites?** Azure only gives those out through a `POST` request, because they can hold passwords. I kept the promise that the tool sends `GET` requests only.
+
+**What would you add next?** Looking at all firewalls on a path together, a weekly run that sends a message when a new problem appears, and more services. The checks are separate from the rest, so adding one touches one file.
 
 **Did you use AI?** Say yes, and be ready to explain the code. Many companies now ask, and knowing why each part is there is what counts.
 

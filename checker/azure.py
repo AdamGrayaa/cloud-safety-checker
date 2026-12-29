@@ -149,6 +149,18 @@ def _explain(error):
     return AzureError(code, message)
 
 
+def stops_when_empty(subscription):
+    """True if Azure switches the account off when the credit is gone, instead of sending a bill."""
+    policies = subscription.get("subscriptionPolicies") or {}
+    return policies.get("spendingLimit") == "On" or (policies.get("quotaId") or "").startswith("AzureForStudents")
+
+
+def _has_no_details(item):
+    """Azure answers with an error if you ask these for containers or firewall rules."""
+    network = (item.get("properties") or {}).get("network") or {}
+    return item.get("kind") == "FileStorage" or network.get("publicNetworkAccess") == "Disabled"
+
+
 def read_account(azure):
     """Read everything the checks need.
 
@@ -192,12 +204,14 @@ def read_account(azure):
             if parent in account["problems"]:
                 account["problems"][name] = account["problems"][parent]
             for item in account[parent]:
+                if _has_no_details(item):
+                    continue
                 more[(name, item["id"])] = (item["id"] + path, version, {})
         for (name, parent_id), items in run(more):
             account[name] += [dict(item, parent=parent_id) for item in items]
 
     account["databases"] = account["sql"] + account["postgres"] + account["mysql"]
     account["account"] = [account["subscription"]]
-    if (account["subscription"].get("subscriptionPolicies") or {}).get("spendingLimit") == "On":
+    if stops_when_empty(account["subscription"]):
         account["problems"].pop("budgets", None)  # no budget is needed, so not seeing them is no problem
     return account

@@ -1,6 +1,6 @@
 # Cloud safety checker
 
-Finds security mistakes and wasted money in an Azure account, and draws the account as a building. Every resource group is a room. Everything a stranger can reach from the internet is an open door.
+Finds security mistakes and wasted money in an Azure account, and draws the account as a building. Every resource group is a room. Everything set to let in strangers from the internet is an open door.
 
 ![The report: three open doors in a floor plan of a sample account](docs/report.png)
 
@@ -70,4 +70,4 @@ The checks get plain data and never talk to Azure, so all of them are tested wit
 
 ## What it can't tell you
 
-It reads settings. It does not look inside machines, files or code, and it does not know every Azure service. The floor plan marks anything it has no check for. A clean report means that these 27 checks found nothing, not that an account is safe. For real companies, Microsoft Defender for Cloud goes much further.
+It reads settings, one at a time. If a firewall lets everyone in, it says so, even when a second firewall behind it would still stop them. It does not look inside machines, files or code, and it does not know every Azure service. The floor plan marks anything it has no check for. A clean report means that these 27 checks found nothing, not that an account is safe. For real companies, Microsoft Defender for Cloud goes much further.

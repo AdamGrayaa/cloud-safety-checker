@@ -145,8 +145,8 @@ def _headline(found, results):
 def _intro(found, results):
     doors, said = len(_doors(found)), []
     if doors:
-        said.append("Anyone on the internet can reach this part. Close it first." if doors == 1
-                    else "Anyone on the internet can reach these parts. Close them first.")
+        said.append("This part lets in anyone on the internet. Close it first." if doors == 1
+                    else "These parts let in anyone on the internet. Close them first.")
         if len(found) > doors:
             said.append("%s can be made safer or cheaper." % many(len(found) - doors, "other thing"))
     elif found:
@@ -247,7 +247,7 @@ def _filters(results):
     counts = {kind: sum(len(result.findings) for result in results if result.check.kind == kind) for kind in (SECURITY, MONEY)}
     if not all(counts.values()):
         return ""
-    buttons = [("all", "Everything", sum(counts.values())), (SECURITY, "Security", counts[SECURITY]), (MONEY, "Money", counts[MONEY])]
+    buttons = [("all", "All", sum(counts.values())), (SECURITY, "Security", counts[SECURITY]), (MONEY, "Money", counts[MONEY])]
     return '<div class="filters" role="group" aria-label="Show">%s</div>' % "".join(
         '<button type="button" data-show="%s" aria-pressed="%s">%s <span>%d</span></button>' % (
             key, "true" if key == "all" else "false", name, count) for key, name, count in buttons)

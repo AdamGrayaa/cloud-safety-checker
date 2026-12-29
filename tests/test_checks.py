@@ -86,6 +86,14 @@ class Blind(unittest.TestCase):
         raw["subscription"]["subscriptionPolicies"]["spendingLimit"] = "On"
         self.assertEqual(scan(raw)["money-budget"].state, "clear")
         self.assertEqual(scan(raw, refuse=["budgets"])["money-budget"].state, "clear")
+        raw["subscription"]["subscriptionPolicies"] = {"quotaId": "AzureForStudents_2018-01-01", "spendingLimit": "Off"}
+        self.assertEqual(scan(raw)["money-budget"].state, "clear")
+
+    def test_resources_without_containers_or_rules_are_not_asked(self):
+        raw = empty_account()
+        raw["storage"] = [resource("g", LISTS["storage"][0], "s", kind="FileStorage")]
+        raw["postgres"] = [resource("g", LISTS["postgres"][0], "p", {"network": {"publicNetworkAccess": "Disabled"}})]
+        self.assertEqual(read_account(DemoAzure(raw, ["containers", "postgres_firewall"]))["problems"], {})
 
 
 class Storage(unittest.TestCase):
@@ -178,6 +186,15 @@ class Apps(unittest.TestCase):
         self.assertFalse(self.secrets({"name": "DB_PASSWORD", "secretRef": "db-password"}))
         self.assertFalse(self.secrets({"name": "DB_PASSWORD", "value": ""}))
 
+    def test_passwords_inside_values(self):
+        for value in ("postgres://shop:hunter2@db.example/shop", "redis://:hunter2@cache:6379",
+                      "DefaultEndpointsProtocol=https;AccountName=a;AccountKey=abc==", "Server=db;User=a;Password=hunter2"):
+            found = self.secrets({"name": "SETTING", "value": value})
+            self.assertTrue(found, value)
+            self.assertNotIn("hunter2", repr(found))
+        for value in ("https://example.com/a:b@c", "https://example.com:8080/", "Password=;x=1"):
+            self.assertFalse(self.secrets({"name": "SETTING", "value": value}), value)
+
     def test_http(self):
         self.assertIn("website-http", scan_one("websites", {"httpsOnly": False}))
         for external, insecure, bad in ((True, True, True), (True, False, False), (False, True, False)):
@@ -202,7 +219,21 @@ class Access(unittest.TestCase):
         self.assertEqual(scan(raw)["access-apps"].state, "clear")
 
 
+    def test_a_limited_right_to_hand_out_roles_is_fine(self):
+        raw = empty_account()
+        helper = role("app", "f58310d9-a9f6-439a-9e8d-f62e7b41a168", "ServicePrincipal")
+        raw["roles"] = [helper]
+        self.assertEqual(scan(raw)["access-apps"].state, "found")
+        helper["properties"]["condition"] = "@Request[...]"
+        self.assertEqual(scan(raw)["access-apps"].state, "clear")
+
+
 class Money(unittest.TestCase):
+    def test_gateways(self):
+        self.assertIn("money-nat", scan_one("nat_gateways", {}))
+        self.assertEqual(scan_one("nat_gateways", {"subnets": [{"id": "x"}]}), {})
+        self.assertEqual(scan_one("nat_gateways", {"sourceVirtualNetwork": {"id": "x"}}), {})
+
     def test_disks_in_use_are_left_alone(self):
         for state in ("Attached", "Reserved", "ActiveSAS"):
             self.assertEqual(scan_one("disks", {"diskState": state, "diskSizeGB": 4}), {})

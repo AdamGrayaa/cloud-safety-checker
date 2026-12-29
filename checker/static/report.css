@@ -128,6 +128,8 @@ footer p+p{margin-top:.75rem}
   .board h2{padding:1rem 1.5rem .75rem}
 }
 @media(max-width:36rem){
+  .filters{gap:.35rem}
+  .filters button{padding-inline:.7rem}
   summary{flex-wrap:wrap;gap:.35rem .9rem;padding:1rem}
   .sign{width:2.75rem;height:2.75rem}
   .what{flex:1 1 0}
