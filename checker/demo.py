@@ -74,7 +74,7 @@ def demo_account():
                      sku={"name": "StandardSSD_LRS"})],
         "snapshots": [resource("old-lab", LISTS["snapshots"][0], "before-upgrade", {
             "diskSizeGB": 30, "timeCreated": "2026-06-02T09:12:44.1234567+00:00"})],
-        "sql": [], "mysql": [],
+        "sql": [], "mysql": [], "cosmos": [],
         "postgres": [database],
         "postgres_firewall": {database["id"]: [
             {"name": "temporary-test", "properties": {"startIpAddress": "0.0.0.0", "endIpAddress": "255.255.255.255"}}]},

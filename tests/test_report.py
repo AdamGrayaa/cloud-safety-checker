@@ -110,6 +110,22 @@ class Command(unittest.TestCase):
         self.assertIn("Sample report", (self.folder / "sample.html").read_text(encoding="utf-8"))
         self.assertFalse((self.folder / "history.json").exists())
 
+    def test_says_what_it_looked_at(self):
+        out = self.run_it(azure=DemoAzure())[1]
+        self.assertIn("There are 20 things in “Sample account”, in 3 resource groups: old-lab, portfolio, webshop", out)
+        self.assertIn("Container app (1)", out)
+        self.assertIn("Virtual network (1)", out.split("Not checked")[1])
+
+    def test_an_empty_subscription_is_not_just_good_news(self):
+        raw = empty_account()
+        raw["others"] = []
+        self.assertIn("is empty. If that is wrong", self.run_it(azure=DemoAzure(raw))[1])
+
+    def test_an_incomplete_list_is_admitted(self):
+        self.assertIn("may be too low", self.run_it(azure=DemoAzure(refuse=["resources"]))[1])
+        self.assertIn("Azure did not list everything", page(refuse=["resources"]))
+        self.assertIn("Container app (1)", self.run_it(azure=DemoAzure(refuse=["container_apps"]))[1].split("Not checked")[1])
+
     def test_shows_what_got_fixed(self):
         self.run_it(azure=DemoAzure())
         raw = demo_account()

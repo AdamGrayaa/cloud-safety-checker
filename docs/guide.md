@@ -36,7 +36,7 @@ By default nothing: empty storage, virtual networks and firewalls have no fixed 
 | --- | --- | --- |
 | `check.py` | Starts everything, remembers the last result | Reads, checks, then writes the report |
 | `checker/azure.py` | Asks Azure for lists of resources | Read-only, and the sign-in goes to one address |
-| `checker/checks.py` | The 27 checks | Each is a small function: account in, problems out |
+| `checker/checks.py` | The 28 checks | Each is a small function: account in, problems out |
 | `checker/prices.py` | Looks up public prices | Shows no price rather than a wrong one |
 | `checker/report.py` | Builds the page | Everything from Azure is escaped, because names can contain code |
 | `checker/demo.py` | The made-up account | Same shape as Azure's answers, so tests use the real code |

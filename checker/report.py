@@ -27,6 +27,7 @@ KIND_NAMES = {
     "microsoft.sql/servers": "SQL server",
     "microsoft.dbforpostgresql/flexibleservers": "PostgreSQL server",
     "microsoft.dbformysql/flexibleservers": "MySQL server",
+    "microsoft.documentdb/databaseaccounts": "Cosmos database",
     "microsoft.keyvault/vaults": "Key vault",
     "microsoft.containerregistry/registries": "Container registry",
     "microsoft.web/sites": "Web app",
@@ -35,6 +36,8 @@ KIND_NAMES = {
     "microsoft.app/managedenvironments": "Container Apps home",
     "microsoft.managedidentity/userassignedidentities": "App identity",
     "microsoft.operationalinsights/workspaces": "Log storage",
+    "microsoft.insights/components": "App monitoring",
+    "microsoft.eventgrid/systemtopics": "Event topic",
 }
 
 # The picture on each sign, drawn on a 24 by 24 grid.
@@ -49,8 +52,24 @@ PICTURES = {
     "coin": '<circle cx="12" cy="12" r="9.2"/><path class="cut" d="M16 8.200c-3.7-3-7.5-.600-7.5 3.800s3.8 6.8 7.5 3.800M6.8 10.700h6M6.8 13.300h6"/>',
     "check": '<path d="M9.7 19.500L3 12.800l2.9-2.9 3.8 3.800L18.1 5.3 21 8.200z"/>',
 }
-PICTURE_OF = {"storage": "file", "network": "wall", "database": "database", "website": "globe", "container": "globe",
+PICTURE_OF = {"storage": "file", "network": "wall", "database": "database", "cosmos": "database", "website": "globe", "container": "globe",
               "registry": "key", "vault": "key", "vm": "machine", "access": "person", "money": "coin"}
+
+
+def kind_name(kind):
+    return KIND_NAMES.get(kind.lower(), kind.split("/")[-1])
+
+
+def inventory(account):
+    """Everything in the account once, as (id, kind, whether the checks could look at it)."""
+    # A kind counts as looked at only if Azure showed us everything the checks need.
+    seen = {kind.lower() for name, (kind, _) in LISTS.items() if name not in account["problems"]}
+    known = {}
+    for item in account["resources"] + [item for name in LISTS for item in account[name]]:
+        kind = item.get("type") or ""
+        if group_of(item["id"]):
+            known.setdefault(item["id"].lower(), (item["id"], kind, kind.lower() in seen))
+    return list(known.values())
 
 
 def text(value):
@@ -185,33 +204,28 @@ def _plan(account, results):
         for finding in result.findings:
             by_resource.setdefault(finding.resource.lower(), []).append(finding)
 
-    # A kind counts as looked at only if Azure showed us everything the checks need.
-    seen = {kind.lower() for name, (kind, _) in LISTS.items() if name not in account["problems"]}
-    rooms, known = {}, set()
-    everything = account["resources"] + [item for name in LISTS for item in account[name]]
-    for item in everything:
-        key = item["id"].lower()
-        if key in known or not group_of(key):
-            continue
-        known.add(key)
-        rooms.setdefault(group_of(key), []).append((item["id"], item.get("type") or "", by_resource.get(key, [])))
+    rooms = {}
+    for resource, kind, looked_at in inventory(account):
+        rooms.setdefault(group_of(resource).lower(), []).append(
+            (resource, kind, by_resource.get(resource.lower(), []), looked_at))
 
     whole = by_resource.get(account["subscription"]["id"].lower(), [])
-    drawn = [_room("The whole account", [(account["subscription"]["id"], "", whole)], seen)] if whole else []
+    drawn = [_room("The whole account", [(account["subscription"]["id"], "", whole, True)])] if whole else []
     order = sorted(rooms.values(), key=lambda room: (-sum(len(_doors(item[2])) for item in room),
                                                      -sum(len(item[2]) for item in room), room[0][0].lower()))
-    drawn = [_room(group_of(room[0][0]), room, seen) for room in order] + drawn
+    drawn = [_room(group_of(room[0][0]), room) for room in order] + drawn
     if not drawn:
         return '<p class="nothing">This account has nothing in it yet.</p>'
-    return '<div class="plan">%s</div>' % "".join(drawn)
+    missing = "<p>Azure did not list everything in this account, so rooms or things may be missing.</p>"
+    return '<div class="plan">%s</div>%s' % ("".join(drawn), missing if "resources" in account["problems"] else "")
 
 
-def _room(name, items, seen):
+def _room(name, items):
     def look(item):
-        _, kind, findings = item
+        _, _, findings, looked_at = item
         if findings:
             return min((finding.urgency for finding in findings), key=URGENCY.index)
-        return "clear" if kind.lower() in seen else "unknown"
+        return "clear" if looked_at else "unknown"
 
     order = URGENCY + ["clear", "unknown"]
     items = sorted(items, key=lambda item: (order.index(look(item)), name_of(item[0]).lower()))
@@ -219,9 +233,9 @@ def _room(name, items, seen):
     hidden = len(calm) - CALM_LIMIT if len(calm) > CALM_LIMIT + 1 else 0
     tiles = []
     for item in items[:len(items) - hidden]:
-        resource, kind, findings = item
+        resource, kind, findings, _ = item
         state = look(item)
-        kind = KIND_NAMES.get(kind.lower(), kind.split("/")[-1])
+        kind = kind_name(kind)
         words = {"clear": "nothing found", "unknown": "not checked"}.get(state) or many(len(findings), "problem")
         label = '%s<span><b>%s</b><i>%s</i></span>' % (
             sign(state, picture_of(_worst(findings).check) if findings else "check"),

@@ -27,6 +27,7 @@ LISTS = {
     "sql": ("Microsoft.Sql/servers", "2023-08-01"),
     "postgres": ("Microsoft.DBforPostgreSQL/flexibleServers", "2024-08-01"),
     "mysql": ("Microsoft.DBforMySQL/flexibleServers", "2023-12-30"),
+    "cosmos": ("Microsoft.DocumentDB/databaseAccounts", "2025-04-15"),
     "vaults": ("Microsoft.KeyVault/vaults", "2025-05-01"),
     "registries": ("Microsoft.ContainerRegistry/registries", "2025-04-01"),
     "websites": ("Microsoft.Web/sites", "2026-03-15"),

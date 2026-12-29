@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from checker.azure import Azure, AzureError, read_account
 from checker.checks import URGENCY, group_of, name_of, run_checks
 from checker.demo import DemoAzure, demo_prices
 from checker.prices import Prices
-from checker.report import SIGNS, many, render
+from checker.report import SIGNS, inventory, kind_name, many, render
 
 
 def main(arguments=None):
@@ -41,6 +42,7 @@ def main(arguments=None):
     if not options.demo:
         _write(history, json.dumps(remember(_read(history), account, results, now), indent=1))
 
+    _say_seen(account)
     _say(results, changes, report)
     limit = URGENCY.index(options.fail_on) if options.fail_on else -1
     return 1 if any(URGENCY.index(finding.urgency) <= limit for result in results for finding in result.findings) else 0
@@ -104,6 +106,24 @@ def _write(path, content):
 
 
 # --- the short version for the terminal ---------------------------------------
+
+def _say_seen(account):
+    """Print what was there, because "nothing found" means little without it."""
+    things = inventory(account)
+    name = _plain(account["subscription"].get("displayName") or account["subscription"]["id"])
+    if "resources" in account["problems"]:
+        print("\nAzure did not list everything, so the count below may be too low: %s" % _plain(account["problems"]["resources"]))
+    if not things:
+        print("\n“%s” is empty. If that is wrong, choose another subscription with --subscription." % name)
+        return
+    groups = sorted({group_of(resource).lower() for resource, _, _ in things})
+    print("\nThere are %s in “%s”, in %s: %s" % (
+        many(len(things), "thing"), name, many(len(groups), "resource group"), _plain(", ".join(groups))))
+    for looked_at, title in ((True, "Checked"), (False, "Not checked, because there is no check for it or Azure would not show it")):
+        kinds = Counter(kind_name(kind) for _, kind, seen in things if seen == looked_at)
+        if kinds:
+            print("  %s: %s" % (title, _plain(", ".join("%s (%d)" % (kind, count) for kind, count in sorted(kinds.items())))))
+
 
 def _say(results, changes, report):
     found = [finding for result in results for finding in result.findings]

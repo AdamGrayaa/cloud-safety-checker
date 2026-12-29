@@ -4,7 +4,7 @@ Finds security mistakes and wasted money in an Azure account, and draws the acco
 
 ![The report: three open doors in a floor plan of a sample account](docs/report.png)
 
-It runs 27 checks, explains each problem in plain words, and gives the command that fixes it.
+It runs 28 checks, explains each problem in plain words, and gives the command that fixes it.
 
 ## It only looks
 
@@ -42,7 +42,7 @@ The Reader role on the subscription is enough.
 | --- | --- |
 | Files | Public containers, plain HTTP, outdated encryption, master keys |
 | Network | SSH, Remote Desktop and database ports open to the internet |
-| Databases | SQL, PostgreSQL and MySQL servers that let in everyone, or every Azure customer |
+| Databases | SQL, PostgreSQL and MySQL servers that let in everyone, or every Azure customer, and Cosmos DB accounts that work with master keys |
 | Apps | Sites without HTTPS, passwords in plain settings, shared registry passwords, public images |
 | Secrets | Key vaults that can be wiped for good or reached from anywhere |
 | Access | Too many owners, apps that control the whole subscription, machines with password sign-in |
@@ -58,7 +58,7 @@ Prices come from [Microsoft's public price list](https://learn.microsoft.com/res
 
 ```mermaid
 flowchart LR
-    A[azure.py<br>reads the account] --> B[checks.py<br>27 small functions]
+    A[azure.py<br>reads the account] --> B[checks.py<br>28 small functions]
     P[prices.py<br>public price list] --> B
     B --> C[report.py<br>one HTML file]
     D[demo.py<br>made-up account] -.-> B
@@ -70,4 +70,4 @@ The checks get plain data and never talk to Azure, so all of them are tested wit
 
 ## What it can't tell you
 
-It reads settings, one at a time. If a firewall lets everyone in, it says so, even when a second firewall behind it would still stop them. It does not look inside machines, files or code, and it does not know every Azure service. The floor plan marks anything it has no check for. A clean report means that these 27 checks found nothing, not that an account is safe. For real companies, Microsoft Defender for Cloud goes much further.
+It reads settings, one at a time. If a firewall lets everyone in, it says so, even when a second firewall behind it would still stop them. It does not look inside machines, files or code, and it does not know every Azure service. The floor plan marks anything it has no check for. A clean report means that these 28 checks found nothing, not that an account is safe. For real companies, Microsoft Defender for Cloud goes much further.

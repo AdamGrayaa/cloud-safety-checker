@@ -173,6 +173,12 @@ class Databases(unittest.TestCase):
         self.assertEqual(self.found("0.0.0.0", "255.255.255.255", publicNetworkAccess="Disabled"), set())
 
 
+    def test_cosmos_keys(self):
+        self.assertIn("cosmos-keys", scan_one("cosmos", {}))
+        self.assertIn("cosmos-keys", scan_one("cosmos", {"disableLocalAuth": False}))
+        self.assertEqual(scan_one("cosmos", {"disableLocalAuth": True}), {})
+
+
 class Apps(unittest.TestCase):
     def secrets(self, *settings):
         found = scan_one("container_apps", {"template": {"containers": [{"name": "c", "env": list(settings)}]}})

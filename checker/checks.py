@@ -334,6 +334,19 @@ def _(account, prices, now):
             yield Finding(server["id"], "“Allow Azure services” is switched on.", command, part=rule)
 
 
+@check("cosmos-keys", "Cosmos databases that can be opened with a master key", SECURITY, KNOW, "cosmos",
+       why="The account key opens every database inside, never expires and does not say who used it. "
+           "Signing in with a personal or app identity can be limited and switched off.",
+       fix="Move apps to identity sign-in, then switch the keys off.",
+       careful="Anything that still uses a key stops working, so check that first.", about="Cosmos databases")
+def _(account, prices, now):
+    for database in account["cosmos"]:
+        if props(database).get("disableLocalAuth") is not True:
+            yield Finding(database["id"], "The account keys work, and each opens everything inside.",
+                          az("az resource update", database["id"], rest="--resource-type Microsoft.DocumentDB/databaseAccounts "
+                                                                       "--set properties.disableLocalAuth=true"))
+
+
 # --- apps and secrets --------------------------------------------------------
 
 @check("website-http", "Websites that work without HTTPS", SECURITY, SOON, "websites",
