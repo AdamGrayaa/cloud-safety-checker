@@ -1,4 +1,4 @@
-# Guide: run it, understand it, explain it
+# Guide: run it and understand it
 
 ## 1. A real before and after, for free
 
@@ -43,35 +43,9 @@ By default nothing: empty storage, virtual networks and firewalls have no fixed 
 
 Read one check first, for example `storage-http` in `checks.py`. All the others work the same way.
 
-**Make it yours.** Add a check. Good first ones: a storage account without soft delete, or a web app that still accepts old TLS. Write the function, add a mistake to `demo.py`, and add a test. Being able to say "I added this one myself, and here is how" is worth more in an interview than the whole rest.
+**Make it yours.** Add a check. Good first ones: a storage account without soft delete, or a web app that still accepts old TLS. Write the function, add a mistake to `demo.py`, and add a test.
 
-## 3. Questions you may get in an interview
-
-**What does it do, in one sentence?** It reads an Azure account, finds risky settings and things you pay for but don't use, and tells you how to fix each one.
-
-**How do you know that it can't break anything?** It only sends `GET` requests, which read. A test fails if someone adds another kind. In a company I would also run it with the Reader role, so Azure itself would refuse a change.
-
-**How does it sign in?** It borrows a short-lived token from the Azure command line tool. No password or key is stored.
-
-**What is a network security group?** A firewall for a network or a machine. Its rules have a priority, and the first rule that fits decides. So my check can't just look for "SSH is allowed": a rule above it may already block it.
-
-**What was a tricky part?** Two things. First, "couldn't check" must never look like "fine". If Azure refuses a list, every check that needs it says so. Second, Azure does not offer cost data to programs for student accounts, so I use the public price list and match each resource to its price.
-
-**Why is a stopped virtual machine still charged?** Shutting it down from the inside leaves the hardware reserved. Only "deallocated" releases it.
-
-**What is wrong with "Allow Azure services" on a database?** It lets in every computer on Azure, including other customers' computers.
-
-**Why not use Microsoft Defender for Cloud?** A company should. I built this to understand what such tools look at, and it adds wasted money and explanations for beginners.
-
-**Where can it be wrong?** It judges each firewall on its own. A port can be open in one and closed in the next, so a stranger might still not get in. I report it anyway, because one change to the other firewall would expose it.
-
-**Why doesn't it read the settings of App Service websites?** Azure only gives those out through a `POST` request, because they can hold passwords. I kept the promise that the tool sends `GET` requests only.
-
-**What would you add next?** Looking at all firewalls on a path together, a weekly run that sends a message when a new problem appears, and more services. The checks are separate from the rest, so adding one touches one file.
-
-**Did you use AI?** Say yes, and be ready to explain the code. Many companies now ask, and knowing why each part is there is what counts.
-
-## 4. If something goes wrong
+## 3. If something goes wrong
 
 | Message | What to do |
 | --- | --- |
