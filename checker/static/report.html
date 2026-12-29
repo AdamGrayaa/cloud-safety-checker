@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>{{TITLE}}</title>
+<style>{{STYLE}}</style>
+</head>
+<body class="{{STATE}}">
+<header>
+<div class="wrap">
+{{DEMO}}
+<h1>{{TITLE}}</h1>
+<p class="intro">{{INTRO}}</p>
+<h2 class="plan-title">Floor plan of {{ACCOUNT}}</h2>
+{{PLAN}}
+<p class="legend">Each room is a resource group. An open door is something anyone on the internet can reach. An empty square is something this tool has no check for, or could not see.</p>
+</div>
+</header>
+<main class="wrap">
+<div class="facts">{{MONEY}}{{CHANGES}}</div>
+{{FILTERS}}
+<div id="boards">{{BOARDS}}</div>
+<section class="checked">
+<h2>All {{COUNT}} checks</h2>
+{{CHECKED}}
+</section>
+</main>
+<footer><div class="wrap">
+<p>Checked on {{WHEN}} by <strong>Cloud safety checker</strong>. It only looked: nothing in the account was changed.</p>
+<p>This report names things inside the account, so be careful who you share it with. A clean result means these checks found nothing. It does not prove that the account is safe.</p>
+</div></footer>
+<p id="said" role="status" class="hidden"></p>
+<script>{{SCRIPT}}</script>
+</body>
+</html>
